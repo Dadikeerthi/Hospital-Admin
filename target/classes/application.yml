@@ -1,0 +1,56 @@
+spring:
+  application:
+    name: hospital-admin-service
+  profiles:
+    active: local
+  datasource:
+    url: jdbc:mysql://localhost:3306/hospital_admin_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: root
+    password: Keerthi@123
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8089/realms/activelife-test/protocol/openid-connect/certs
+
+# ==============================================================================
+# Keycloak Admin Client Configuration
+# ==============================================================================
+keycloak:
+  server-url: http://localhost:8089
+  realm: activelife-test
+  client-id: activelife-test
+  client-secret: HjIklOg0h1m3tiBatSgacGdrczYbIRJc
+  admin:
+    username: admin
+    password: admin
+    client-id: admin-cli
+  truststore:
+    path: ${KEYCLOAK_TRUSTSTORE_PATH:}
+    password: ${KEYCLOAK_TRUSTSTORE_PASSWORD:}
+
+server:
+  port: 8099
+
+app:
+  otp:
+    use-fixed: ${APP_OTP_USE_FIXED:true}
+    fixed-code: ${APP_OTP_FIXED_CODE:123456}
+    expiry-minutes: ${APP_OTP_EXPIRY_MINUTES:10}
+    max-attempts: ${APP_OTP_MAX_ATTEMPTS:5}
+
+logging:
+  level:
+    root: INFO
+    org.springframework: INFO
