@@ -9,6 +9,8 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import java.time.LocalDateTime;
 import com.hospital.admin.enums.DoctorHospitalAssociationStatus;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * JPA entity for the {@code doctor_hospital} table.
@@ -38,6 +40,7 @@ public class DoctorHospital {
     private Long doctorId; // external reference
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "association_status", nullable = false, length = 10)
     private DoctorHospitalAssociationStatus associationStatus;
 

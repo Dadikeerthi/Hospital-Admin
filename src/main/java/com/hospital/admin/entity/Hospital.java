@@ -11,7 +11,9 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 
@@ -50,6 +52,7 @@ public class Hospital {
     private HospitalType type;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "operational_status", nullable = false, length = 10)
     private HospitalOperationalStatus operationalStatus;
 
@@ -58,6 +61,7 @@ public class Hospital {
     private Integer yearOfEstablishment;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "access_restriction", nullable = false, length = 20)
     private HospitalAccessRestriction accessRestriction;
 

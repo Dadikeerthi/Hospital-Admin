@@ -46,7 +46,7 @@ public class AuthServiceImpl implements AuthService {
     @Value("${app.otp.use-fixed:true}")
     private boolean useFixedOtp;
 
-    @Value("${app.otp.fixed-code:123456}")
+    @Value("${app.otp.fixed-code:999999}")
     private String fixedOtpCode;
 
     @Value("${app.otp.expiry-minutes:10}")

@@ -4,9 +4,9 @@ spring:
   profiles:
     active: local
   datasource:
-    url: jdbc:mysql://localhost:3306/hospital_admin_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-    username: root
-    password: Keerthi@123
+    url: jdbc:mysql://localhost:3307/hospital_admin_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
@@ -46,7 +46,7 @@ server:
 app:
   otp:
     use-fixed: ${APP_OTP_USE_FIXED:true}
-    fixed-code: ${APP_OTP_FIXED_CODE:123456}
+    fixed-code: ${APP_OTP_FIXED_CODE:999999}
     expiry-minutes: ${APP_OTP_EXPIRY_MINUTES:10}
     max-attempts: ${APP_OTP_MAX_ATTEMPTS:5}
 

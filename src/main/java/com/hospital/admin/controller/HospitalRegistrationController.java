@@ -2,6 +2,7 @@ package com.hospital.admin.controller;
 
 import com.hospital.admin.dto.HospitalRegistrationRequest;
 import com.hospital.admin.dto.HospitalRegistrationResponse;
+import com.hospital.admin.dto.HospitalRegistrationMultipartRequest;
 import com.hospital.admin.entity.HospitalType;
 import com.hospital.admin.repository.HospitalTypeRepository;
 import com.hospital.admin.service.HospitalLicenseStorageService;
@@ -9,7 +10,9 @@ import com.hospital.admin.service.HospitalRegistrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Encoding;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,8 +41,12 @@ public class HospitalRegistrationController {
     private final HospitalRegistrationService registrationService;
     private final HospitalLicenseStorageService licenseStorageService;
     private final HospitalTypeRepository hospitalTypeRepository;
-
-    @Operation(summary = "Register a new hospital", description = "Creates a hospital, its Keycloak admin user, and stores the license file")
+    @Operation(summary = "Register a new hospital",
+            description = "Creates a hospital, its Keycloak admin user, and stores the license file",
+            requestBody = @RequestBody(required = true, content = @Content(
+                    mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                    schema = @Schema(implementation = HospitalRegistrationMultipartRequest.class),
+                    encoding = @Encoding(name = "request", contentType = MediaType.APPLICATION_JSON_VALUE))))
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Hospital registered successfully",
                     content = @Content(mediaType = "application/json",
@@ -52,8 +59,6 @@ public class HospitalRegistrationController {
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<HospitalRegistrationResponse> registerHospital(
-            @Parameter(description = "Hospital registration data as JSON", required = true,
-                    content = @Content(schema = @Schema(implementation = HospitalRegistrationRequest.class)))
             @RequestPart("request") @Valid HospitalRegistrationRequest request,
             @Parameter(description = "License document (PDF, JPG, JPEG, PNG) – max 10 MB", required = true,
                     content = @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE,
