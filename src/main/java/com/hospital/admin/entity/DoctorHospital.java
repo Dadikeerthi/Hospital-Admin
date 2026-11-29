@@ -40,7 +40,6 @@ public class DoctorHospital {
     private Long doctorId; // external reference
 
     @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "association_status", nullable = false, length = 10)
     private DoctorHospitalAssociationStatus associationStatus;
 

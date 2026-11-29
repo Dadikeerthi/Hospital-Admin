@@ -4,7 +4,7 @@ spring:
   profiles:
     active: local
   datasource:
-    url: jdbc:mysql://localhost:3307/hospital_admin_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    url: jdbc:mysql://localhost:3306/hospital_admin_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -22,20 +22,22 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: http://localhost:8089/realms/activelife-test/protocol/openid-connect/certs
+          jwk-set-uri: ${KEYCLOAK_SERVER_URL:https://20.193.140.173:8089}/realms/${KEYCLOAK_REALM:activelife-test}/protocol/openid-connect/certs
 
 # ==============================================================================
 # Keycloak Admin Client Configuration
 # ==============================================================================
 keycloak:
-  server-url: http://localhost:8089
-  realm: activelife-test
-  client-id: activelife-test
-  client-secret: HjIklOg0h1m3tiBatSgacGdrczYbIRJc
+  server-url: ${KEYCLOAK_SERVER_URL:https://20.193.140.173:8089}
+  ssl:
+    use-uat-certificate: false
+  realm: ${KEYCLOAK_REALM:activelife-test}
+  client-id: ${KEYCLOAK_CLIENT_ID:activelife-test}
+  client-secret: ${KEYCLOAK_CLIENT_SECRET:}
   admin:
-    username: admin
-    password: admin
-    client-id: admin-cli
+    username: ${KEYCLOAK_ADMIN_USERNAME:}
+    password: ${KEYCLOAK_ADMIN_PASSWORD:}
+    client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:admin-cli}
   truststore:
     path: ${KEYCLOAK_TRUSTSTORE_PATH:}
     password: ${KEYCLOAK_TRUSTSTORE_PASSWORD:}

@@ -27,7 +27,7 @@ import java.util.Map;
 public class KeycloakClientService {
 
     private final KeycloakProperties keycloakProperties;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient;
 
     /**
      * Authenticates a user against Keycloak using the OAuth2 password grant.

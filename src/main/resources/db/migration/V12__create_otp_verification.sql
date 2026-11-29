@@ -1,7 +1,7 @@
 -- V12: OTP verification table for forgot-password / reset-password flow
 CREATE TABLE IF NOT EXISTS otp_verification (
     id           BIGINT       NOT NULL AUTO_INCREMENT,
-    employee_id  BIGINT NOT NULL,
+    employee_id  BIGINT UNSIGNED NOT NULL,
     identifier   VARCHAR(255) NOT NULL,
     otp_hash     VARCHAR(255) NOT NULL,
     expires_at   DATETIME     NOT NULL,

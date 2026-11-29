@@ -3,7 +3,6 @@ package com.hospital.admin.entity;
 import com.hospital.admin.enums.HospitalAccessRestriction;
 import com.hospital.admin.enums.HospitalOperationalStatus;
 import jakarta.persistence.*;
-import com.hospital.admin.converter.YearAttributeConverter;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -52,16 +51,13 @@ public class Hospital {
     private HospitalType type;
 
     @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "operational_status", nullable = false, length = 10)
     private HospitalOperationalStatus operationalStatus;
 
     @Column(name = "year_of_establishment", nullable = false)
-    @Convert(converter = YearAttributeConverter.class)
     private Integer yearOfEstablishment;
 
     @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "access_restriction", nullable = false, length = 20)
     private HospitalAccessRestriction accessRestriction;
 

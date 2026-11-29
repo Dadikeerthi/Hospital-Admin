@@ -1,1 +1,4 @@
 # Local environment configuration
+keycloak:
+  ssl:
+    use-uat-certificate: ${KEYCLOAK_SSL_USE_UAT_CERTIFICATE:true}
