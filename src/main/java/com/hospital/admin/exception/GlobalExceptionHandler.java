@@ -2,6 +2,7 @@ package com.hospital.admin.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -59,6 +60,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ApiError> handleAuth(AuthenticationException ex) {
         return build(HttpStatus.UNAUTHORIZED, "Unauthorized", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex) {
+        return build(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(KeycloakProvisioningException.class)
+    public ResponseEntity<ApiError> handleKeycloakProvisioning(KeycloakProvisioningException ex) {
+        return build(HttpStatus.BAD_GATEWAY, "Keycloak Provisioning Failed", ex.getMessage(), null);
     }
 
     // -----------------------------------------------------------------------

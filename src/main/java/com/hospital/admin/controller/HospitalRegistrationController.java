@@ -55,7 +55,7 @@ public class HospitalRegistrationController {
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content)
     })
     @PostMapping(
-            path = "/registrations",
+            path = "/registrations/add",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<HospitalRegistrationResponse> registerHospital(

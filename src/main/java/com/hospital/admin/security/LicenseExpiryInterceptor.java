@@ -8,14 +8,14 @@ import com.hospital.admin.repository.HospitalLicenseRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.time.LocalDate;
-import java.util.Optional;
 
 /**
  * Enforces automatic blocking when the authenticated Hospital Admin's hospital license
@@ -38,18 +38,23 @@ public class LicenseExpiryInterceptor implements HandlerInterceptor {
                              Object handler) {
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !(auth.getPrincipal() instanceof Jwt jwt)) {
-            return true;
+        if (auth == null || !auth.isAuthenticated() || !(auth instanceof JwtAuthenticationToken jwtAuthentication)) {
+            throw new AccessDeniedException("Hospital Admin authentication is required");
         }
 
-        // Resolve the authenticated employee from Keycloak sub or email claim
-        Optional<Employee> employeeOpt = resolveEmployee(jwt);
-        if (employeeOpt.isEmpty()) {
-            // Platform administrators without a hospital Employee record are not blocked
-            return true;
+        String subject = jwtAuthentication.getToken().getSubject();
+        if (subject == null) {
+            throw new AccessDeniedException("Hospital Admin authentication is required");
+        }
+        Employee employee = employeeRepository.findByKeycloakUserId(subject)
+                .orElseThrow(() -> new AccessDeniedException("Hospital Admin account is not mapped"));
+        if (!employee.hasAnyEnabledRole()
+                || !employee.hasAnyPermission()
+                || employee.getHospital() == null) {
+            throw new AccessDeniedException("Hospital account is not authorized");
         }
 
-        Long hospitalId = employeeOpt.get().getHospital().getId();
+        Long hospitalId = employee.getHospital().getId();
         HospitalLicense currentLicense = licenseRepository.findByHospitalIdAndIsCurrentTrue(hospitalId)
                 .orElse(null);
 
@@ -59,23 +64,5 @@ public class LicenseExpiryInterceptor implements HandlerInterceptor {
         }
 
         return true;
-    }
-
-    private Optional<Employee> resolveEmployee(Jwt jwt) {
-        String sub = jwt.getSubject();
-        if (sub != null) {
-            Optional<Employee> bySub = employeeRepository.findByKeycloakUserId(sub);
-            if (bySub.isPresent()) {
-                return bySub;
-            }
-        }
-        String email = jwt.getClaimAsString("email");
-        if (email == null) {
-            email = jwt.getClaimAsString("preferred_username");
-        }
-        if (email != null) {
-            return employeeRepository.findByEmail(email);
-        }
-        return Optional.empty();
     }
 }

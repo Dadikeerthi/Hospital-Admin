@@ -47,8 +47,8 @@ server:
 
 app:
   otp:
-    use-fixed: ${APP_OTP_USE_FIXED:true}
-    fixed-code: ${APP_OTP_FIXED_CODE:999999}
+    use-fixed: ${APP_OTP_USE_FIXED:false}
+    fixed-code: ${APP_OTP_FIXED_CODE:}
     expiry-minutes: ${APP_OTP_EXPIRY_MINUTES:10}
     max-attempts: ${APP_OTP_MAX_ATTEMPTS:5}
 

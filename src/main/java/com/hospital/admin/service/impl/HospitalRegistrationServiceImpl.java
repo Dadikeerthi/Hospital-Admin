@@ -4,14 +4,18 @@ import com.hospital.admin.dto.*;
 import com.hospital.admin.entity.*;
 import com.hospital.admin.enums.HospitalAccessRestriction;
 import com.hospital.admin.enums.HospitalOperationalStatus;
+import com.hospital.admin.enums.RoleCodes;
 import com.hospital.admin.repository.*;
 import com.hospital.admin.service.HospitalRegistrationService;
 import com.hospital.admin.service.KeycloakClientService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
+import java.util.Set;
 
 /**
  * Service implementation for registering a new Hospital together with its first Hospital Admin.
@@ -30,6 +34,7 @@ public class HospitalRegistrationServiceImpl implements HospitalRegistrationServ
     private final EmployeeRepository employeeRepository;
     private final HospitalAdminRepository adminRepository;
     private final AuditLogRepository auditLogRepository;
+    private final RoleRepository roleRepository;
     private final KeycloakClientService keycloakClientService;
 
     @Override
@@ -81,6 +86,9 @@ public class HospitalRegistrationServiceImpl implements HospitalRegistrationServ
             throw new IllegalArgumentException("License validTo must be after validFrom");
         }
 
+        Role hospitalAdminRole = roleRepository.findByCodeAndEnabledTrue(RoleCodes.HOSPITAL_ADMIN)
+                .orElseThrow(() -> new IllegalStateException("Hospital Admin role is not configured"));
+
         // ----------- 3. Provision Hospital Admin in Keycloak ----------
         String keycloakUserId = keycloakClientService.createHospitalAdminUser(
                 admin.getEmail(),
@@ -88,6 +96,7 @@ public class HospitalRegistrationServiceImpl implements HospitalRegistrationServ
                 admin.getPassword(),
                 "HOSPITAL_ADMIN"
         );
+        boolean cleanupScheduledForRollback = scheduleKeycloakCleanupOnRollback(keycloakUserId);
 
         try {
             // ----------- 4. Persist Hospital ----------
@@ -162,7 +171,8 @@ public class HospitalRegistrationServiceImpl implements HospitalRegistrationServ
                     .phone(admin.getPhone())
                     .email(admin.getEmail())
                     .designation(admin.getDesignation())
-                    .role("HOSPITAL_ADMIN")
+                    .role(RoleCodes.HOSPITAL_ADMIN)
+                    .roles(Set.of(hospitalAdminRole))
                     .keycloakUserId(keycloakUserId)
                     .build();
             Employee savedEmployee = employeeRepository.save(employee);
@@ -194,8 +204,25 @@ public class HospitalRegistrationServiceImpl implements HospitalRegistrationServ
                     .registrationMessage("Hospital registered successfully")
                     .build();
         } catch (RuntimeException ex) {
-            keycloakClientService.deleteUser(keycloakUserId);
+            if (!cleanupScheduledForRollback) {
+                keycloakClientService.deleteUser(keycloakUserId);
+            }
             throw ex;
         }
+    }
+
+    private boolean scheduleKeycloakCleanupOnRollback(String keycloakUserId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return false;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    keycloakClientService.deleteUser(keycloakUserId);
+                }
+            }
+        });
+        return true;
     }
 }

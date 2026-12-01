@@ -2,25 +2,23 @@ package com.hospital.admin.service.impl;
 
 import com.hospital.admin.dto.*;
 import com.hospital.admin.entity.*;
+import com.hospital.admin.enums.DoctorApprovalStatus;
 import com.hospital.admin.enums.DoctorHospitalAssociationStatus;
 import com.hospital.admin.enums.HospitalAccessRestriction;
-import com.hospital.admin.exception.AuthenticationException;
 import com.hospital.admin.exception.DuplicateResourceException;
 import com.hospital.admin.exception.LicenseExpiredException;
 import com.hospital.admin.exception.ResourceNotFoundException;
 import com.hospital.admin.repository.*;
 import com.hospital.admin.service.HospitalAdminDashboardService;
+import com.hospital.admin.service.HospitalAdminAccessService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
@@ -35,7 +33,8 @@ public class HospitalAdminDashboardServiceImpl implements HospitalAdminDashboard
     private final HospitalContactRepository contactRepository;
     private final HospitalLicenseRepository licenseRepository;
     private final DoctorHospitalRepository doctorHospitalRepository;
-    private final EmployeeRepository employeeRepository;
+    private final DoctorProfileRepository doctorProfileRepository;
+    private final HospitalAdminAccessService hospitalAdminAccessService;
     private final AuditLogRepository auditLogRepository;
 
     @Override
@@ -111,7 +110,7 @@ public class HospitalAdminDashboardServiceImpl implements HospitalAdminDashboard
     public DoctorHospitalResponse addOrLinkDoctor(Long hospitalId, AddDoctorRequest request) {
         verifyHospitalOwnership(hospitalId);
 
-        hospitalRepository.findById(hospitalId)
+        Hospital hospital = hospitalRepository.findById(hospitalId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hospital not found: " + hospitalId));
 
         HospitalLicense license = licenseRepository.findByHospitalIdAndIsCurrentTrue(hospitalId)
@@ -120,28 +119,57 @@ public class HospitalAdminDashboardServiceImpl implements HospitalAdminDashboard
             throw new LicenseExpiredException("Hospital license has expired. Please renew your license to continue.");
         }
 
-        if (request.getDoctorId() != null
-                && doctorHospitalRepository.existsByDoctorIdAndHospitalId(request.getDoctorId(), hospitalId)) {
+        String registrationId = normalizeRegistrationId(request.getRegistrationId());
+        DoctorProfile profile = doctorProfileRepository.findByRegistrationId(registrationId).orElse(null);
+        if (profile == null) {
+            if (request.getDoctorId() != null) {
+                throw new ResourceNotFoundException("No doctor found with the supplied registration ID");
+            }
+            profile = doctorProfileRepository.save(createPendingDoctorProfile(request, registrationId));
+        } else if (request.getDoctorId() != null
+                && !request.getDoctorId().equals(profile.getExternalDoctorId())) {
+            throw new DuplicateResourceException("Doctor ID does not match the registration ID record");
+        }
+
+        if (profile.getApprovalStatus() == DoctorApprovalStatus.REJECTED) {
+            throw new DuplicateResourceException("Doctor registration was rejected and cannot be linked");
+        }
+        if (profile.getApprovalStatus() == DoctorApprovalStatus.APPROVED
+                && profile.getExternalDoctorId() == null) {
+            throw new IllegalStateException("Approved doctor record has no external doctor ID");
+        }
+        if (doctorHospitalRepository.existsByHospitalIdAndDoctorProfile_Id(hospitalId, profile.getId())) {
             throw new DuplicateResourceException("Doctor is already linked to this hospital");
         }
 
-        DoctorHospitalAssociationStatus status = request.getDoctorId() != null
+        DoctorHospitalAssociationStatus status = profile.getApprovalStatus() == DoctorApprovalStatus.APPROVED
                 ? DoctorHospitalAssociationStatus.LINKED
                 : DoctorHospitalAssociationStatus.PENDING;
-
-        Hospital hospital = hospitalRepository.getReferenceById(hospitalId);
-        DoctorHospital mapping = DoctorHospital.builder()
+        DoctorHospital saved = doctorHospitalRepository.save(DoctorHospital.builder()
                 .hospital(hospital)
-                .doctorId(request.getDoctorId() != null ? request.getDoctorId() : 0L)
+                .doctorProfile(profile)
+                .doctorId(profile.getExternalDoctorId())
                 .associationStatus(status)
                 .linkedAt(LocalDateTime.now())
-                .build();
-        DoctorHospital saved = doctorHospitalRepository.save(mapping);
+                .build());
 
         return toResponse(saved);
     }
 
     @Override
+    @Transactional
+    public DoctorRegistrationLookupResponse findDoctorByRegistrationId(Long hospitalId, String registrationId) {
+        verifyHospitalOwnership(hospitalId);
+        hospitalRepository.findById(hospitalId)
+                .orElseThrow(() -> new ResourceNotFoundException("Hospital not found: " + hospitalId));
+        String normalized = normalizeRegistrationId(registrationId);
+        DoctorProfile profile = doctorProfileRepository.findByRegistrationId(normalized)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found with the supplied registration ID"));
+        return toProfileResponse(profile);
+    }
+
+    @Override
+    @Transactional
     public List<DoctorHospitalResponse> getDoctors(Long hospitalId) {
         verifyHospitalOwnership(hospitalId);
 
@@ -154,34 +182,63 @@ public class HospitalAdminDashboardServiceImpl implements HospitalAdminDashboard
                 .collect(Collectors.toList());
     }
 
+    @Override
+    @Transactional
+    public DoctorHospitalResponse updateDoctorProfile(Long associationId, UpdateDoctorProfileRequest request) {
+        Long hospitalId = request.getHospitalId();
+        verifyHospitalOwnership(hospitalId);
+
+        DoctorHospital association = doctorHospitalRepository
+                .findByIdAndHospitalId(associationId, hospitalId)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor is not linked to this hospital"));
+        if (association.getDoctorProfile() == null) {
+            throw new ResourceNotFoundException("Doctor profile not found for this hospital association");
+        }
+        DoctorProfile profile = doctorProfileRepository.findByIdForUpdate(association.getDoctorProfile().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor profile not found"));
+
+        profile.setDoctorName(request.getDoctorName().trim());
+        profile.setSpecialisation(request.getSpecialisation().trim());
+        profile.setPhone(request.getPhone().trim());
+        profile.setEmail(request.getEmail().trim());
+        doctorProfileRepository.save(profile);
+
+        return toResponse(association);
+    }
+
     /**
-     * Ensures the authenticated Keycloak user (if linked to a hospital Employee)
-     * can only access or modify their own hospital.
+     * Requires the authenticated Keycloak subject to map to a Hospital Admin
+     * employee and the matching hospital-admin association.
      */
     private void verifyHospitalOwnership(Long requestedHospitalId) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !(auth.getPrincipal() instanceof Jwt jwt)) {
-            return;
+        hospitalAdminAccessService.verifyHospitalOwnership(requestedHospitalId);
+    }
+
+    private DoctorProfile createPendingDoctorProfile(AddDoctorRequest request, String registrationId) {
+        if (isBlank(request.getDoctorName()) || isBlank(request.getSpecialisation())
+                || isBlank(request.getPhone()) || isBlank(request.getEmail())) {
+            throw new IllegalArgumentException(
+                    "Doctor name, specialisation, phone and email are required for a new registration");
         }
-        Optional<Employee> employeeOpt = Optional.empty();
-        if (jwt.getSubject() != null) {
-            employeeOpt = employeeRepository.findByKeycloakUserId(jwt.getSubject());
+        return DoctorProfile.builder()
+                .registrationId(registrationId)
+                .doctorName(request.getDoctorName().trim())
+                .specialisation(request.getSpecialisation().trim())
+                .phone(request.getPhone().trim())
+                .email(request.getEmail().trim())
+                .approvalStatus(DoctorApprovalStatus.PENDING)
+                .build();
+    }
+
+    private String normalizeRegistrationId(String registrationId) {
+        if (isBlank(registrationId)) {
+            throw new IllegalArgumentException("Doctor registration ID is required");
         }
-        if (employeeOpt.isEmpty()) {
-            String email = jwt.getClaimAsString("email");
-            if (email == null) {
-                email = jwt.getClaimAsString("preferred_username");
-            }
-            if (email != null) {
-                employeeOpt = employeeRepository.findByEmail(email);
-            }
-        }
-        if (employeeOpt.isPresent()) {
-            Long userHospitalId = employeeOpt.get().getHospital().getId();
-            if (!userHospitalId.equals(requestedHospitalId)) {
-                throw new AuthenticationException("Access denied for hospital " + requestedHospitalId);
-            }
-        }
+        return registrationId.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private HospitalSummaryResponse buildSummary(Hospital hospital,
@@ -229,12 +286,28 @@ public class HospitalAdminDashboardServiceImpl implements HospitalAdminDashboard
     }
 
     private DoctorHospitalResponse toResponse(DoctorHospital dh) {
+        DoctorProfile profile = dh.getDoctorProfile();
         return DoctorHospitalResponse.builder()
                 .associationId(dh.getId())
                 .doctorId(dh.getDoctorId())
                 .associationStatus(dh.getAssociationStatus().name())
                 .linkedAt(dh.getLinkedAt())
                 .requiresApproval(dh.getAssociationStatus() == DoctorHospitalAssociationStatus.PENDING ? "YES" : "NO")
+                .registrationId(profile != null ? profile.getRegistrationId() : null)
+                .doctorName(profile != null ? profile.getDoctorName() : null)
+                .specialisation(profile != null ? profile.getSpecialisation() : null)
+                .phone(profile != null ? profile.getPhone() : null)
+                .email(profile != null ? profile.getEmail() : null)
+                .build();
+    }
+
+    private DoctorRegistrationLookupResponse toProfileResponse(DoctorProfile profile) {
+        return DoctorRegistrationLookupResponse.builder()
+                .doctorId(profile.getExternalDoctorId())
+                .registrationId(profile.getRegistrationId())
+                .doctorName(profile.getDoctorName())
+                .specialisation(profile.getSpecialisation())
+                .approvalStatus(profile.getApprovalStatus().name())
                 .build();
     }
 }

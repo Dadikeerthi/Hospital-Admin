@@ -1,0 +1,2 @@
+ALTER TABLE hospital
+    MODIFY COLUMN access_restriction VARCHAR(20) NOT NULL DEFAULT 'NONE';

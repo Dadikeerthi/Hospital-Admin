@@ -1,4 +1,29 @@
 # Local environment configuration
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_SERVER_URL:http://localhost:8089}/realms/${KEYCLOAK_REALM:activelife-test}/protocol/openid-connect/certs
+
 keycloak:
+  server-url: ${KEYCLOAK_SERVER_URL:http://localhost:8089}
+  realm: ${KEYCLOAK_REALM:activelife-test}
+  client-id: ${KEYCLOAK_CLIENT_ID:hospital-admin}
+  client-secret: ""
+  admin:
+    username: ${KEYCLOAK_ADMIN_USERNAME:}
+    password: ${KEYCLOAK_ADMIN_PASSWORD:}
+    client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:admin-cli}
   ssl:
-    use-uat-certificate: ${KEYCLOAK_SSL_USE_UAT_CERTIFICATE:true}
+    use-uat-certificate: false
+
+app:
+  otp:
+    use-fixed: ${APP_OTP_USE_FIXED:true}
+    fixed-code: ${APP_OTP_FIXED_CODE:999999}
+
+hospital:
+  demo-data:
+    enabled: ${HOSPITAL_DEMO_DATA_ENABLED:false}
+    hospital-id: ${HOSPITAL_DEMO_DATA_HOSPITAL_ID:}

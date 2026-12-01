@@ -1,0 +1,2 @@
+ALTER TABLE hospital
+    MODIFY COLUMN operational_status VARCHAR(10) NOT NULL DEFAULT 'ACTIVE';

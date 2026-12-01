@@ -91,4 +91,28 @@ public class HospitalDashboardController {
     public ResponseEntity<List<DoctorHospitalResponse>> listDoctors(@RequestBody @Valid HospitalIdRequest request) {
         return ResponseEntity.ok(dashboardService.getDoctors(request.getHospitalId()));
     }
+
+    @Operation(summary = "Edit a doctor profile linked to the hospital",
+            description = "Updates doctor name, specialisation, phone and email without changing registration or approval data")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Doctor profile updated",
+                    content = @Content(schema = @Schema(implementation = DoctorHospitalResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Doctor profile not found or not linked to the hospital", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Hospital access denied or license expired", content = @Content)
+    })
+    @PostMapping("/doctors/{associationId}/update")
+    public ResponseEntity<DoctorHospitalResponse> updateDoctorProfile(
+            @PathVariable Long associationId,
+            @RequestBody @Valid UpdateDoctorProfileRequest request) {
+        return ResponseEntity.ok(dashboardService.updateDoctorProfile(associationId, request));
+    }
+
+    @Operation(summary = "Look up a doctor by registration ID")
+    @PostMapping("/doctors/lookup")
+    public ResponseEntity<DoctorRegistrationLookupResponse> lookupDoctor(
+            @RequestBody @Valid DoctorRegistrationLookupRequest request) {
+        return ResponseEntity.ok(dashboardService.findDoctorByRegistrationId(
+                request.getHospitalId(), request.getRegistrationId()));
+    }
 }

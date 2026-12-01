@@ -7,14 +7,13 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
-import java.time.LocalDateTime;
-import com.hospital.admin.enums.DoctorHospitalAssociationStatus;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import java.time.LocalDateTime;
+import com.hospital.admin.enums.DoctorHospitalAssociationStatus;
 
 /**
  * JPA entity for the {@code doctor_hospital} table.
- * doctor_id refers to an external Doctor-Service record, so it is stored as a plain Long.
  */
 @Entity
 @Table(name = "doctor_hospital",
@@ -36,10 +35,17 @@ public class DoctorHospital {
     @EqualsAndHashCode.Exclude
     private Hospital hospital;
 
-    @Column(name = "doctor_id", nullable = false)
-    private Long doctorId; // external reference
+    @Column(name = "doctor_id")
+    private Long doctorId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "doctor_profile_id")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private DoctorProfile doctorProfile;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "association_status", nullable = false, length = 10)
     private DoctorHospitalAssociationStatus associationStatus;
 

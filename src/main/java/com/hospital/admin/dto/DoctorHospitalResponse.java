@@ -17,7 +17,12 @@ import java.time.LocalDateTime;
 public class DoctorHospitalResponse {
     private Long associationId;
     private Long doctorId;
-    private String associationStatus;   // PENDING, APPROVED, REJECTED
+    private String associationStatus;   // PENDING, LINKED, REJECTED
     private LocalDateTime linkedAt;
     private String requiresApproval;    // YES / NO
+    private String registrationId;
+    private String doctorName;
+    private String specialisation;
+    private String phone;
+    private String email;
 }

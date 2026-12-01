@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * JPA entity for the {@code employee} table.
  */
@@ -50,4 +53,38 @@ public class Employee {
 
     @Column(name = "role", length = 50, nullable = false)
     private String role;
+
+    @Builder.Default
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "employee_roles",
+            joinColumns = @JoinColumn(name = "employee_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id"))
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Set<Role> roles = new HashSet<>();
+
+    public boolean hasRole(String roleCode) {
+        return roles != null && roles.stream()
+                .anyMatch(assignedRole -> assignedRole.isEnabled() && roleCode.equals(assignedRole.getCode()));
+    }
+
+    public boolean hasAnyEnabledRole() {
+        return roles != null && roles.stream().anyMatch(Role::isEnabled);
+    }
+
+    public boolean hasPermission(String permissionCode) {
+        return roles != null && roles.stream()
+                .filter(Role::isEnabled)
+                .filter(assignedRole -> assignedRole.getPermissions() != null)
+                .flatMap(assignedRole -> assignedRole.getPermissions().stream())
+                .anyMatch(permission -> permission.isEnabled() && permissionCode.equals(permission.getCode()));
+    }
+
+    public boolean hasAnyPermission() {
+        return roles != null && roles.stream()
+                .filter(Role::isEnabled)
+                .filter(assignedRole -> assignedRole.getPermissions() != null)
+                .flatMap(assignedRole -> assignedRole.getPermissions().stream())
+                .anyMatch(Permission::isEnabled);
+    }
 }
